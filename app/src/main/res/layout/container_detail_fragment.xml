@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified by Binamar, 2026-12: add SPerformanceMode Global Mode selector -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -187,6 +188,17 @@
                 android:id="@+id/SHUDMode"
                 android:layout_width="match_parent"
                 android:entries="@array/hud_mode_entries" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/global_mode" />
+
+            <Spinner
+                style="@style/ComboBox"
+                android:id="@+id/SPerformanceMode"
+                android:layout_width="match_parent"
+                android:entries="@array/global_performance_mode_entries" />
 
             <com.google.android.material.tabs.TabLayout
                 android:id="@+id/TabLayout"

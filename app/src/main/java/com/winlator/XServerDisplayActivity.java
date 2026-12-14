@@ -1,3 +1,4 @@
+// Modified by Binamar, 2026-12: add Phase 1 FPS HUD toggle & PerformanceLogger, Phase 2 Global Stable/Performance mode
 package com.winlator;
 
 import android.app.Activity;
@@ -9,6 +10,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.os.Environment;
 import android.view.KeyEvent;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -28,11 +30,13 @@ import androidx.preference.PreferenceManager;
 
 import com.google.android.material.navigation.NavigationView;
 import com.winlator.alsaserver.ALSAClient;
+import com.winlator.box64.Box64Utils;
 import com.winlator.container.AudioDrivers;
 import com.winlator.container.Container;
 import com.winlator.container.ContainerManager;
 import com.winlator.container.DXWrappers;
 import com.winlator.container.GraphicsDrivers;
+import com.winlator.container.PerformanceModeHelper;
 import com.winlator.container.Shortcut;
 import com.winlator.contentdialog.ActiveWindowsDialog;
 import com.winlator.contentdialog.AudioDriverConfigDialog;
@@ -51,6 +55,7 @@ import com.winlator.core.FileUtils;
 import com.winlator.core.GeneralComponents;
 import com.winlator.core.KeyValueSet;
 import com.winlator.core.LocaleHelper;
+import com.winlator.core.PerformanceLogger;
 import com.winlator.core.PreloaderDialog;
 import com.winlator.core.ProcessHelper;
 import com.winlator.core.StringUtils;
@@ -136,6 +141,14 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     public int frameRatingWindowId = -1;
     private Win32AppWorkarounds win32AppWorkarounds;
     private String screenEffectProfile;
+    private String performanceMode = PerformanceModeHelper.MODE_DEFAULT;
+    private PerformanceLogger performanceLogger;
+    private String perfSessionLabel;
+    private String perfGraphicsDriverInfo;
+    private String perfDXWrapperInfo;
+    private String perfBox64Info;
+    private EnvVars perfEnvVarsSnapshot;
+    private volatile boolean isRestarting = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -204,6 +217,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             audioDriverConfig = new KeyValueSet(container.getAudioDriverConfig());
             screenInfo = resolveScreenInfo(container.getScreenSize());
 
+            performanceMode = container.getPerformanceMode();
             if (shortcut != null) {
                 graphicsDriver = shortcut.getExtra("graphicsDriver", container.getGraphicsDriver());
                 audioDriver = shortcut.getExtra("audioDriver", container.getAudioDriver());
@@ -213,6 +227,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 graphicsDriverConfig = shortcut.getExtra("graphicsDriverConfig", container.getGraphicsDriverConfig());
                 audioDriverConfig = new KeyValueSet(shortcut.getExtra("audioDriverConfig", container.getAudioDriverConfig()));
                 screenInfo = resolveScreenInfo(shortcut.getExtra("screenSize", container.getScreenSize()));
+                performanceMode = shortcut.getExtra("performanceMode", container.getPerformanceMode());
 
                 String dinputMapperType = shortcut.getExtra("dinputMapperType");
                 if (!dinputMapperType.isEmpty()) winHandler.gamepadHandler.setDInputMapperType(Byte.parseByte(dinputMapperType));
@@ -223,11 +238,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 Intent intent = getIntent();
                 if (intent.hasExtra("exec_path")) win32AppWorkarounds.applyStartupWorkarounds(FileUtils.getName(intent.getStringExtra("exec_path")));
             }
+            performanceMode = PerformanceModeHelper.normalize(performanceMode);
 
             this.graphicsDriver = GraphicsDrivers.parseIdentifiers(graphicsDriver);
             this.graphicsDriverConfig = GraphicsDrivers.parseConfigs(graphicsDriver, graphicsDriverConfig);
             this.dxwrapper = DXWrappers.parseIdentifier(dxwrapper);
             this.dxwrapperConfig = DXWrappers.parseConfigs(dxwrapper, dxwrapperConfig);
+            PerformanceModeHelper.applyRuntimeDXVKConfig(performanceMode, this.dxwrapper, this.dxwrapperConfig[0]);
         }
 
         preloaderDialog.show(R.string.starting_up);
@@ -239,7 +256,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         xServer.windowManager.addOnWindowModificationListener(new WindowManager.OnWindowModificationListener() {
             @Override
             public void onUpdateWindowContent(Window window) {
-                if (window.id == frameRatingWindowId) frameRating.update();
+                if (frameRating != null && window.id == frameRatingWindowId &&
+                    (frameRating.getMode() != FrameRating.Mode.DISABLED || (performanceLogger != null && performanceLogger.isRunning()))) {
+                    frameRating.update();
+                }
             }
 
             @Override
@@ -341,6 +361,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     @Override
     protected void onDestroy() {
+        if (performanceLogger != null) performanceLogger.stop();
         winHandler.stop();
         if (environment != null) environment.stopEnvironmentComponents();
         ForegroundService.stopSession(this);
@@ -371,6 +392,18 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 break;
             case R.id.menu_item_toggle_fullscreen:
                 renderer.toggleFullscreen();
+                drawerLayout.closeDrawers();
+                break;
+            case R.id.menu_item_toggle_hud:
+                toggleHud();
+                drawerLayout.closeDrawers();
+                break;
+            case R.id.menu_item_perf_log:
+                togglePerfLog();
+                drawerLayout.closeDrawers();
+                break;
+            case R.id.menu_item_performance_mode:
+                showPerformanceModeDialog();
                 drawerLayout.closeDrawers();
                 break;
             case R.id.menu_item_task_manager:
@@ -428,6 +461,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     private void exit() {
+        if (isRestarting) return;
+        if (performanceLogger != null) performanceLogger.stop();
         winHandler.stop();
         if (environment != null) environment.stopEnvironmentComponents();
 
@@ -515,10 +550,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             guestProgramLauncherComponent.setGuestExecutable(guestExecutable);
 
             envVars.putAll(container.getEnvVars());
+            PerformanceModeHelper.applyRuntimeEnvVars(performanceMode, envVars);
             if (shortcut != null) envVars.putAll(shortcut.getExtra("envVars"));
             if (!envVars.has("WINEESYNC")) envVars.put("WINEESYNC", "1");
 
-            guestProgramLauncherComponent.setBox64Preset(shortcut != null ? shortcut.getExtra("box64Preset", container.getBox64Preset()) : container.getBox64Preset());
+            String configuredBox64Preset = shortcut != null ? shortcut.getExtra("box64Preset", container.getBox64Preset()) : container.getBox64Preset();
+            guestProgramLauncherComponent.setBox64Preset(PerformanceModeHelper.resolveBox64Preset(performanceMode, configuredBox64Preset));
         }
 
         environment = new XEnvironment(this, rootFS);
@@ -570,6 +607,28 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         environment.startEnvironmentComponents();
 
         winHandler.start();
+
+        perfSessionLabel = shortcut != null ? shortcut.name : (container != null ? container.getName() : "Session");
+        if (graphicsDriver != null && graphicsDriverConfig != null) {
+            String vkVer = GraphicsDrivers.TURNIP.equals(graphicsDriver[0])
+                    ? graphicsDriverConfig[0].get("version", DefaultVersion.TURNIP)
+                    : DefaultVersion.valueOf(graphicsDriver[0]);
+            perfGraphicsDriverInfo = graphicsDriver[0] + ":" + vkVer + " / " + graphicsDriver[1] + ":" + DefaultVersion.valueOf(graphicsDriver[1]);
+        }
+        if (dxwrapper != null && dxwrapperConfig != null) {
+            String dxVer = DXWrappers.DXVK.equals(dxwrapper)
+                    ? dxwrapperConfig[0].get("version", DefaultVersion.DXVK(graphicsDriver != null ? graphicsDriver[0] : null))
+                    : dxwrapperConfig[0].get("version", DefaultVersion.WINED3D);
+            perfDXWrapperInfo = dxwrapper + ":" + dxVer + " (FPS cap: " + dxwrapperConfig[0].get("framerate", "0") + ")";
+        }
+        String box64BinVer = Box64Utils.extractBinVersion(this);
+        perfBox64Info = "v" + (!box64BinVer.isEmpty() ? box64BinVer : preferences.getString("box64_version", DefaultVersion.BOX64)) +
+                " (Preset: " + guestProgramLauncherComponent.getBox64Preset() + ")";
+        perfEnvVarsSnapshot = new EnvVars(envVars.toString());
+        if (preferences.getBoolean("enable_perf_log", false)) {
+            startPerfLog(false);
+        }
+
         envVars.clear();
         graphicsDriver = null;
         dxwrapperConfig = null;
@@ -614,7 +673,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         inputControlsView.setVisibility(View.GONE);
         rootView.addView(inputControlsView);
 
-        if (container != null && container.getHUDMode() != FrameRating.Mode.DISABLED.ordinal()) {
+        if (container != null) {
             frameRating = new FrameRating(this);
             frameRating.setMode(FrameRating.Mode.values()[container.getHUDMode()]);
             frameRating.setVisibility(View.GONE);
@@ -1137,5 +1196,89 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             return true;
         }
         else return false;
+    }
+
+    private void toggleHud() {
+        if (frameRating == null) return;
+        FrameRating.Mode[] modes = FrameRating.Mode.values();
+        FrameRating.Mode nextMode = modes[(frameRating.getMode().ordinal() + 1) % modes.length];
+        frameRating.setMode(nextMode);
+        if (nextMode == FrameRating.Mode.DISABLED) {
+            frameRating.setVisibility(View.GONE);
+            AppUtils.showToast(this, R.string.hud_mode_off);
+        }
+        else {
+            if (nextMode == FrameRating.Mode.FULL && frameRatingWindowId != -1) {
+                Window window = xServer.windowManager.getWindow(frameRatingWindowId);
+                if (window != null) {
+                    Property gpuInfo = window.getProperty(Atom._NET_WM_GPU_INFO);
+                    frameRating.setGPUInfo(gpuInfo != null ? new String(gpuInfo.data.array()) : "N/A");
+                }
+            }
+            frameRating.reset();
+            frameRating.setVisibility(View.VISIBLE);
+            AppUtils.showToast(this, nextMode == FrameRating.Mode.SIMPLE ? R.string.hud_mode_simple : R.string.hud_mode_full);
+        }
+    }
+
+    private void startPerfLog(boolean showToast) {
+        if (performanceLogger == null) performanceLogger = new PerformanceLogger(this);
+        boolean started = performanceLogger.start(
+                perfSessionLabel,
+                performanceMode,
+                perfGraphicsDriverInfo,
+                perfDXWrapperInfo,
+                perfBox64Info,
+                perfEnvVarsSnapshot,
+                frameRating
+        );
+        if (showToast) {
+            AppUtils.showToast(this, started ? R.string.perf_log_started : R.string.perf_log_failed);
+        }
+    }
+
+    private void togglePerfLog() {
+        if (performanceLogger != null && performanceLogger.isRunning()) {
+            File file = performanceLogger.stop();
+            if (file != null) {
+                String path = file.getPath();
+                int idx = path.indexOf(Environment.DIRECTORY_DOWNLOADS);
+                String displayPath = idx != -1 ? path.substring(idx) : path;
+                AppUtils.showToast(this, getString(R.string.perf_log_stopped) + " " + displayPath);
+            }
+        }
+        else {
+            startPerfLog(true);
+        }
+    }
+
+    private void showPerformanceModeDialog() {
+        final String[] items = getResources().getStringArray(R.array.global_performance_mode_entries);
+        ContentDialog.showSelectionList(this, R.string.global_mode, items, false, (positions) -> {
+            if (positions.isEmpty()) return;
+            String selectedMode = PerformanceModeHelper.fromSpinnerIndex(positions.get(0));
+            if (selectedMode.equals(performanceMode)) return;
+
+            performanceMode = selectedMode;
+            if (shortcut != null) {
+                shortcut.putExtra("performanceMode", PerformanceModeHelper.MODE_DEFAULT.equals(selectedMode) ? null : selectedMode);
+                shortcut.saveData();
+            }
+            else if (container != null) {
+                container.setPerformanceMode(selectedMode);
+                container.saveData();
+            }
+
+            ContentDialog.confirm(this, R.string.switch_mode_restart_prompt, () -> {
+                isRestarting = true;
+                if (performanceLogger != null) performanceLogger.stop();
+                winHandler.stop();
+                if (environment != null) {
+                    environment.stopEnvironmentComponents();
+                    environment = null;
+                }
+                AppUtils.restartActivity(this);
+            });
+        });
     }
 }

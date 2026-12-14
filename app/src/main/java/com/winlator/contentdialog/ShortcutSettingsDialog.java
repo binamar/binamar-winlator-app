@@ -1,8 +1,14 @@
+// Modified by Binamar, 2026-12: add per-shortcut Global Mode override and Game Profile (.json) preset/import/export
 package com.winlator.contentdialog;
 
+import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
+import android.os.Environment;
 import android.view.Menu;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -11,15 +17,18 @@ import android.widget.PopupMenu;
 import android.widget.Spinner;
 
 import com.winlator.ContainerDetailFragment;
+import com.winlator.MainActivity;
 import com.winlator.R;
 import com.winlator.ShortcutsFragment;
 import com.winlator.box64.Box64PresetManager;
+import com.winlator.container.DXWrapperPicker;
+import com.winlator.container.GameProfileManager;
+import com.winlator.container.GraphicsDriverPicker;
 import com.winlator.container.GraphicsDrivers;
+import com.winlator.container.PerformanceModeHelper;
 import com.winlator.container.Shortcut;
 import com.winlator.core.AppUtils;
-import com.winlator.container.DXWrapperPicker;
 import com.winlator.core.EnvVars;
-import com.winlator.container.GraphicsDriverPicker;
 import com.winlator.core.FileUtils;
 import com.winlator.core.StringUtils;
 import com.winlator.core.WineUtils;
@@ -29,6 +38,9 @@ import com.winlator.widget.EnvVarsView;
 import com.winlator.win32.MSLink;
 import com.winlator.win32.PEParser;
 import com.winlator.winhandler.GamepadHandler;
+
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -62,13 +74,19 @@ public class ShortcutSettingsDialog extends ContentDialog {
 
         ContainerDetailFragment.loadScreenSizeSpinner(getContentView(), shortcut.getExtra("screenSize", shortcut.container.getScreenSize()));
 
+        final LinearLayout llGraphicsDriver = findViewById(R.id.LLGraphicsDriver);
+        final LinearLayout llDXWrapper = findViewById(R.id.LLDXWrapper);
         final String oldGraphicsDriverConfig = shortcut.getExtra("graphicsDriverConfig", shortcut.container.getGraphicsDriverConfig());
         String selectedGraphicsDriver = shortcut.getExtra("graphicsDriver", shortcut.container.getGraphicsDriver());
-        GraphicsDriverPicker graphicsDriverPicker = new GraphicsDriverPicker(findViewById(R.id.LLGraphicsDriver), selectedGraphicsDriver, oldGraphicsDriverConfig);
+        final GraphicsDriverPicker[] graphicsDriverPickerRef = {
+                new GraphicsDriverPicker(llGraphicsDriver, selectedGraphicsDriver, oldGraphicsDriverConfig)
+        };
 
         String oldDXWrapperConfig = shortcut.getExtra("dxwrapperConfig", shortcut.container.getDXWrapperConfig());
         String selectedDXWrapper = shortcut.getExtra("dxwrapper", shortcut.container.getDXWrapper());
-        DXWrapperPicker dxwrapperPicker = new DXWrapperPicker(findViewById(R.id.LLDXWrapper), graphicsDriverPicker, selectedDXWrapper, oldDXWrapperConfig);
+        final DXWrapperPicker[] dxwrapperPickerRef = {
+                new DXWrapperPicker(llDXWrapper, graphicsDriverPickerRef[0], selectedDXWrapper, oldDXWrapperConfig)
+        };
 
         findViewById(R.id.BTHelpDXWrapper).setOnClickListener((v) -> AppUtils.showHelpBox(context, v, R.string.dxwrapper_help_content));
 
@@ -85,6 +103,28 @@ public class ShortcutSettingsDialog extends ContentDialog {
         final Spinner sBox64Preset = findViewById(R.id.SBox64Preset);
         Box64PresetManager.loadSpinner(sBox64Preset, shortcut.getExtra("box64Preset", shortcut.container.getBox64Preset()));
 
+        final Spinner sPerformanceMode = findViewById(R.id.SPerformanceMode);
+        final String initialMode = PerformanceModeHelper.normalize(shortcut.getExtra("performanceMode", shortcut.container.getPerformanceMode()));
+        sPerformanceMode.setSelection(PerformanceModeHelper.toSpinnerIndex(initialMode), false);
+        sPerformanceMode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            private boolean initialized = false;
+
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (!initialized) {
+                    initialized = true;
+                    return;
+                }
+                String mode = PerformanceModeHelper.fromSpinnerIndex(position);
+                if (!PerformanceModeHelper.MODE_DEFAULT.equals(mode)) {
+                    Box64PresetManager.loadSpinner(sBox64Preset, PerformanceModeHelper.resolveBox64Preset(mode, Box64PresetManager.getSpinnerSelectedId(sBox64Preset)));
+                }
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
+
         final Spinner sControlsProfile = findViewById(R.id.SControlsProfile);
         loadControlsProfileSpinner(sControlsProfile, shortcut.getExtra("controlsProfile", "0"));
 
@@ -95,6 +135,140 @@ public class ShortcutSettingsDialog extends ContentDialog {
         final EnvVarsView envVarsView = createEnvVarsTab();
 
         AppUtils.setupTabLayout(getContentView(), R.id.TabLayout, R.id.LLTabWinComponents, R.id.LLTabEnvVars, R.id.LLTabAdvanced);
+
+        final ProfileApplier applyProfile = (profileData) -> {
+            if (profileData == null) return;
+            try {
+                if (profileData.has("performanceMode")) {
+                    String mode = PerformanceModeHelper.normalize(profileData.getString("performanceMode"));
+                    sPerformanceMode.setSelection(PerformanceModeHelper.toSpinnerIndex(mode), false);
+                }
+
+                if (profileData.has("screenSize")) {
+                    ContainerDetailFragment.loadScreenSizeSpinner(getContentView(), profileData.getString("screenSize"));
+                }
+
+                if (profileData.has("graphicsDriver") || profileData.has("graphicsDriverConfig")
+                        || profileData.has("dxwrapper") || profileData.has("dxwrapperConfig")) {
+                    String nextGraphicsDriver = profileData.optString("graphicsDriver", graphicsDriverPickerRef[0].getGraphicsDriver());
+                    String nextGraphicsConfig = profileData.optString("graphicsDriverConfig", graphicsDriverPickerRef[0].getGraphicsDriverConfig());
+                    String nextDXWrapper = profileData.optString("dxwrapper", dxwrapperPickerRef[0].getDXWrapper());
+                    String nextDXWrapperConfig = profileData.optString("dxwrapperConfig", dxwrapperPickerRef[0].getDXWrapperConfig());
+
+                    graphicsDriverPickerRef[0] = new GraphicsDriverPicker(llGraphicsDriver, nextGraphicsDriver, nextGraphicsConfig);
+                    dxwrapperPickerRef[0] = new DXWrapperPicker(llDXWrapper, graphicsDriverPickerRef[0], nextDXWrapper, nextDXWrapperConfig);
+                }
+
+                if (profileData.has("audioDriver")) {
+                    AppUtils.setSpinnerSelectionFromIdentifier(sAudioDriver, profileData.getString("audioDriver"));
+                }
+
+                if (profileData.has("audioDriverConfig")) {
+                    vAudioDriverConfig.setTag(profileData.getString("audioDriverConfig"));
+                }
+
+                if (profileData.has("box64Preset")) {
+                    Box64PresetManager.loadSpinner(sBox64Preset, profileData.getString("box64Preset"));
+                }
+
+                if (profileData.has("wincomponents")) {
+                    ((ViewGroup) findViewById(R.id.LLWinComponentsDirectX)).removeAllViews();
+                    ((ViewGroup) findViewById(R.id.LLWinComponentsGeneral)).removeAllViews();
+                    ContainerDetailFragment.createWinComponentsTab(getContentView(), profileData.getString("wincomponents"));
+                }
+
+                if (profileData.has("envVars")) {
+                    envVarsView.setEnvVars(new EnvVars(profileData.getString("envVars")));
+                }
+
+                if (profileData.has("execArgs")) {
+                    etExecArgs.setText(profileData.getString("execArgs"));
+                }
+
+                if (profileData.has("forceFullscreen")) {
+                    cbForceFullscreen.setChecked(profileData.optBoolean("forceFullscreen", false));
+                }
+
+                if (profileData.has("dinputMapperType")) {
+                    int mapperType = profileData.optInt("dinputMapperType", GamepadHandler.DINPUT_MAPPER_TYPE_XINPUT);
+                    if (mapperType >= 0 && mapperType < sDInputMapperType.getCount()) {
+                        sDInputMapperType.setSelection(mapperType);
+                    }
+                }
+            }
+            catch (JSONException e) {
+                AppUtils.showToast(context, R.string.unable_to_import_game_profile);
+            }
+        };
+
+        findViewById(R.id.BTStartStable).setOnClickListener((v) -> {
+            applyProfile.apply(GameProfileManager.createStablePreset(context));
+            AppUtils.showToast(context, R.string.profile_applied);
+        });
+
+        findViewById(R.id.BTStartPerf).setOnClickListener((v) -> {
+            applyProfile.apply(GameProfileManager.createPerformancePreset(context));
+            AppUtils.showToast(context, R.string.profile_applied);
+        });
+
+        findViewById(R.id.BTVbfiStable).setOnClickListener((v) -> {
+            JSONObject vbfi = GameProfileManager.loadBundledVbfiPreset(context);
+            if (vbfi != null) {
+                applyProfile.apply(vbfi);
+                AppUtils.showToast(context, R.string.profile_applied);
+            }
+            else AppUtils.showToast(context, R.string.unable_to_import_game_profile);
+        });
+
+        findViewById(R.id.BTExportGameProfile).setOnClickListener((v) -> {
+            try {
+                String exportName = etName.getText().toString().trim();
+                if (exportName.isEmpty()) exportName = shortcut.name;
+                JSONObject data = GameProfileManager.createProfileJson(
+                        exportName,
+                        PerformanceModeHelper.fromSpinnerIndex(sPerformanceMode.getSelectedItemPosition()),
+                        ContainerDetailFragment.getScreenSize(getContentView()),
+                        graphicsDriverPickerRef[0].getGraphicsDriver(),
+                        graphicsDriverPickerRef[0].getGraphicsDriverConfig(),
+                        dxwrapperPickerRef[0].getDXWrapper(),
+                        dxwrapperPickerRef[0].getDXWrapperConfig(),
+                        StringUtils.parseIdentifier(sAudioDriver.getSelectedItem()),
+                        vAudioDriverConfig.getTag() != null ? vAudioDriverConfig.getTag().toString() : "",
+                        Box64PresetManager.getSpinnerSelectedId(sBox64Preset),
+                        ContainerDetailFragment.getWinComponents(getContentView()),
+                        envVarsView.getEnvVars(),
+                        etExecArgs.getText().toString(),
+                        cbForceFullscreen.isChecked(),
+                        sDInputMapperType.getSelectedItemPosition()
+                );
+                File exportedFile = GameProfileManager.exportProfile(context, exportName, data);
+                if (exportedFile != null) {
+                    String path = exportedFile.getPath();
+                    int idx = path.indexOf(Environment.DIRECTORY_DOWNLOADS);
+                    String relPath = idx >= 0 ? path.substring(idx) : path;
+                    AppUtils.showToast(context, context.getString(R.string.game_profile_exported_to) + " " + relPath);
+                }
+            }
+            catch (JSONException e) {}
+        });
+
+        findViewById(R.id.BTImportGameProfile).setOnClickListener((v) -> {
+            if (context instanceof MainActivity) {
+                ((MainActivity) context).setOpenFileCallback((uri) -> {
+                    if (!isShowing()) return;
+                    JSONObject imported = GameProfileManager.importProfile(context, uri);
+                    if (imported != null) {
+                        applyProfile.apply(imported);
+                        AppUtils.showToast(context, R.string.game_profile_imported);
+                    }
+                    else AppUtils.showToast(context, R.string.unable_to_import_game_profile);
+                });
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                ((Activity) context).startActivityForResult(intent, MainActivity.OPEN_FILE_REQUEST_CODE);
+            }
+        });
 
         findViewById(R.id.BTNameMenu).setOnClickListener((v) -> {
             File peFile = null;
@@ -155,10 +329,10 @@ public class ShortcutSettingsDialog extends ContentDialog {
 
         setOnConfirmCallback(() -> {
             String name = etName.getText().toString().trim();
-            String graphicsDriver = graphicsDriverPicker.getGraphicsDriver();
-            String dxwrapper = dxwrapperPicker.getDXWrapper();
-            String dxwrapperConfig = dxwrapperPicker.getDXWrapperConfig();
-            String graphicsDriverConfig = graphicsDriverPicker.getGraphicsDriverConfig();
+            String graphicsDriver = graphicsDriverPickerRef[0].getGraphicsDriver();
+            String dxwrapper = dxwrapperPickerRef[0].getDXWrapper();
+            String dxwrapperConfig = dxwrapperPickerRef[0].getDXWrapperConfig();
+            String graphicsDriverConfig = graphicsDriverPickerRef[0].getGraphicsDriverConfig();
             String audioDriverConfig = vAudioDriverConfig.getTag().toString();
             String audioDriver = StringUtils.parseIdentifier(sAudioDriver.getSelectedItem());
             String screenSize = ContainerDetailFragment.getScreenSize(getContentView());
@@ -173,6 +347,9 @@ public class ShortcutSettingsDialog extends ContentDialog {
             shortcut.putExtra("audioDriver", !audioDriver.equals(shortcut.container.getAudioDriver())? audioDriver : null);
             shortcut.putExtra("audioDriverConfig", !audioDriverConfig.equals(shortcut.container.getAudioDriverConfig()) ? audioDriverConfig : null);
             shortcut.putExtra("forceFullscreen", cbForceFullscreen.isChecked() ? "1" : null);
+
+            String performanceMode = PerformanceModeHelper.fromSpinnerIndex(sPerformanceMode.getSelectedItemPosition());
+            shortcut.putExtra("performanceMode", !performanceMode.equals(shortcut.container.getPerformanceMode()) ? performanceMode : null);
 
             String wincomponents = ContainerDetailFragment.getWinComponents(getContentView());
             shortcut.putExtra("wincomponents", !wincomponents.equals(shortcut.container.getWinComponents()) ? wincomponents : null);
@@ -196,6 +373,10 @@ public class ShortcutSettingsDialog extends ContentDialog {
             boolean requireRestart = graphicsDriver.equals(GraphicsDrivers.VORTEK) && VortekConfigDialog.isRequireRestart(oldGraphicsDriverConfig, graphicsDriverConfig);
             if (requireRestart) ContentDialog.confirm(context, R.string.the_settings_have_been_changed_do_you_want_to_restart_the_app, () -> AppUtils.restartApplication(context));
         });
+    }
+
+    private interface ProfileApplier {
+        void apply(JSONObject profileData);
     }
 
     private void renameShortcut(String newName) {

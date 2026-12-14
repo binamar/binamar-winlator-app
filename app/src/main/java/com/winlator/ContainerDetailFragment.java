@@ -1,3 +1,4 @@
+// Modified by Binamar, 2026-12: add Global Mode (Default/Stable/Performance) selector to ContainerDetailFragment
 package com.winlator;
 
 import android.app.Activity;
@@ -36,6 +37,7 @@ import com.winlator.container.Container;
 import com.winlator.container.ContainerManager;
 import com.winlator.container.Drive;
 import com.winlator.container.GraphicsDrivers;
+import com.winlator.container.PerformanceModeHelper;
 import com.winlator.contentdialog.AddEnvVarDialog;
 import com.winlator.contentdialog.AudioDriverConfigDialog;
 import com.winlator.contentdialog.ContentDialog;
@@ -156,15 +158,38 @@ public class ContainerDetailFragment extends Fragment {
         final Spinner sHUDMode = view.findViewById(R.id.SHUDMode);
         sHUDMode.setSelection(isEditMode() ? container.getHUDMode() : FrameRating.Mode.DISABLED.ordinal());
 
+        final Spinner sBox64Preset = view.findViewById(R.id.SBox64Preset);
+        Box64PresetManager.loadSpinner(sBox64Preset, isEditMode() ? container.getBox64Preset() : preferences.getString("box64_preset", Box64Preset.DEFAULT));
+
+        final Spinner sPerformanceMode = view.findViewById(R.id.SPerformanceMode);
+        sPerformanceMode.setSelection(isEditMode() ? PerformanceModeHelper.toSpinnerIndex(container.getPerformanceMode()) : 0, false);
+        final boolean[] perfModeUserInteraction = {false};
+        sPerformanceMode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View selectedView, int position, long id) {
+                if (!perfModeUserInteraction[0]) {
+                    perfModeUserInteraction[0] = true;
+                    return;
+                }
+                String mode = PerformanceModeHelper.fromSpinnerIndex(position);
+                if (PerformanceModeHelper.MODE_STABLE.equals(mode)) {
+                    Box64PresetManager.loadSpinner(sBox64Preset, Box64Preset.CONSERVATIVE);
+                }
+                else if (PerformanceModeHelper.MODE_PERFORMANCE.equals(mode)) {
+                    Box64PresetManager.loadSpinner(sBox64Preset, Box64Preset.PERFORMANCE);
+                }
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
+
         final Spinner sStartupSelection = view.findViewById(R.id.SStartupSelection);
         byte oldStartupSelection = isEditMode() ? container.getStartupSelection() : -1;
         sStartupSelection.setSelection(oldStartupSelection != -1 ? oldStartupSelection : Container.STARTUP_SELECTION_ESSENTIAL);
 
         final Spinner sWinVersion = view.findViewById(R.id.SWinVersion);
         sWinVersion.setTag((byte)-1);
-
-        final Spinner sBox64Preset = view.findViewById(R.id.SBox64Preset);
-        Box64PresetManager.loadSpinner(sBox64Preset, isEditMode() ? container.getBox64Preset() : preferences.getString("box64_preset", Box64Preset.DEFAULT));
 
         final CPUListView cpuListView = view.findViewById(R.id.CPUListView);
         final CPUListView cpuListViewWoW64 = view.findViewById(R.id.CPUListViewWoW64);
@@ -199,6 +224,7 @@ public class ContainerDetailFragment extends Fragment {
                 String cpuListWoW64 = cpuListViewWoW64.getCheckedCPUListAsString();
                 byte startupSelection = (byte)sStartupSelection.getSelectedItemPosition();
                 String box64Preset = Box64PresetManager.getSpinnerSelectedId(sBox64Preset);
+                String performanceMode = PerformanceModeHelper.fromSpinnerIndex(sPerformanceMode.getSelectedItemPosition());
                 String desktopTheme = getDesktopTheme(view);
 
                 if (isEditMode()) {
@@ -218,6 +244,7 @@ public class ContainerDetailFragment extends Fragment {
                     container.setHUDMode(hudMode);
                     container.setStartupSelection(startupSelection);
                     container.setBox64Preset(box64Preset);
+                    container.setPerformanceMode(performanceMode);
                     container.setDesktopTheme(desktopTheme);
                     container.saveData();
 
@@ -246,6 +273,7 @@ public class ContainerDetailFragment extends Fragment {
                     data.put("hudMode", hudMode);
                     data.put("startupSelection", startupSelection);
                     data.put("box64Preset", box64Preset);
+                    data.put("performanceMode", performanceMode);
                     data.put("desktopTheme", desktopTheme);
 
                     if (wineInfos.size() > 1) {

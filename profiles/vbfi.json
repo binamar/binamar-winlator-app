@@ -1,0 +1,17 @@
+{
+  "name": "VBFI Stable (VenusBlood FRONTIER International)",
+  "performanceMode": "stable",
+  "screenSize": "960x720",
+  "graphicsDriver": "turnip,gladio",
+  "graphicsDriverConfig": "version=26.2.0,maxDeviceMemory=0,directRendering=1,presentMode=1|",
+  "dxwrapper": "dxvk",
+  "dxwrapperConfig": "version=1.10.3,framerate=60,maxDeviceMemory=0|",
+  "audioDriver": "alsa",
+  "audioDriverConfig": "",
+  "box64Preset": "CONSERVATIVE",
+  "wincomponents": "direct3d=1,directsound=1,directmusic=1,directshow=1,directplay=0,xaudio=1,vcrun2005=0,vcrun2010=1,wmdecoder=1",
+  "envVars": "ZINK_DESCRIPTORS=lazy ZINK_DEBUG=compact MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512MB mesa_glthread=true WINEESYNC=1 TU_DEBUG=noconform",
+  "execArgs": "",
+  "forceFullscreen": true,
+  "dinputMapperType": 0
+}

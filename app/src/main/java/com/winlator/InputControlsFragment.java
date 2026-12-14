@@ -1,3 +1,4 @@
+// Modified by Binamar, 2026-12: add Create VBFI Touch Layout action
 package com.winlator;
 
 import android.app.Activity;
@@ -36,6 +37,7 @@ import com.winlator.core.HttpUtils;
 import com.winlator.inputcontrols.ControlsProfile;
 import com.winlator.inputcontrols.ExternalController;
 import com.winlator.inputcontrols.InputControlsManager;
+import com.winlator.inputcontrols.VBFITouchProfileBuilder;
 import com.winlator.widget.InputControlsView;
 import com.winlator.widget.SeekBar;
 
@@ -217,6 +219,16 @@ public class InputControlsFragment extends Fragment {
                 startActivity(intent);
             }
             else AppUtils.showToast(context, R.string.no_profile_selected);
+        });
+
+        view.findViewById(R.id.BTVbfiTouchLayout).setOnClickListener((v) -> {
+            ControlsProfile profile = VBFITouchProfileBuilder.createOrGetProfile(context, manager);
+            if (profile != null) {
+                currentProfile = profile;
+                loadProfileSpinner(sProfile);
+                updateLayout.run();
+                AppUtils.showToast(context, R.string.vbfi_touch_layout_ready);
+            }
         });
 
         return view;

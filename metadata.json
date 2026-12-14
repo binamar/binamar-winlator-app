@@ -1,0 +1,5 @@
+{
+  "name": "Winlator",
+  "description": "Windows container and compatibility layer manager with Wine, Box64, DXVK/VKD3D, Turnip/Vortek graphics drivers, virtual file system, and customizable input controls.",
+  "requestFramePermissions": []
+}

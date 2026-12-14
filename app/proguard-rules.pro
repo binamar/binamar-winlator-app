@@ -17,3 +17,9 @@
 #}
 
 -dontobfuscate
+
+# Modified by Binamar, 2026-12: keep new Honor X7c diagnostic, mode, profile, and touch builder classes
+-keep class com.winlator.core.PerformanceLogger { *; }
+-keep class com.winlator.container.PerformanceModeHelper { *; }
+-keep class com.winlator.container.GameProfileManager { *; }
+-keep class com.winlator.inputcontrols.VBFITouchProfileBuilder { *; }

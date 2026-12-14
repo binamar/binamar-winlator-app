@@ -1,3 +1,4 @@
+// Modified by Binamar, 2026-12: add enable_perf_log preference toggle
 package com.winlator;
 
 import android.app.Activity;
@@ -199,6 +200,9 @@ public class SettingsFragment extends Fragment {
         etLogFile.setVisibility(cbSaveLogsToFile.isChecked() ? View.VISIBLE : View.GONE);
         cbSaveLogsToFile.setOnCheckedChangeListener((buttonView, isChecked) -> etLogFile.setVisibility(isChecked ? View.VISIBLE : View.GONE));
 
+        final CheckBox cbEnablePerfLog = view.findViewById(R.id.CBEnablePerfLog);
+        cbEnablePerfLog.setChecked(preferences.getBoolean("enable_perf_log", false));
+
         final SeekBar sbCursorSpeed = view.findViewById(R.id.SBCursorSpeed);
         sbCursorSpeed.setValue(preferences.getFloat("cursor_speed", 1.0f) * 100);
 
@@ -244,6 +248,7 @@ public class SettingsFragment extends Fragment {
             editor.putBoolean("enable_wine_debug", cbEnableWineDebug.isChecked());
             editor.putInt("box64_logs", sBox64Logs.getSelectedItemPosition());
             editor.putBoolean("save_logs_to_file", cbSaveLogsToFile.isChecked());
+            editor.putBoolean("enable_perf_log", cbEnablePerfLog.isChecked());
             editor.putBoolean("open_android_browser_from_wine", cbOpenAndroidBrowserFromWine.isChecked());
             editor.putBoolean("use_android_clipboard_on_wine", cbUseAndroidClipboardOnWine.isChecked());
             editor.putBoolean("enable_background_protection", cbEnableBackgroundProtection.isChecked());

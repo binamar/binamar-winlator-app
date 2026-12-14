@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Winlator</string>
+    <!-- Modified by Binamar, 2026-12: unofficial fork display name and Phase 1 diagnostics strings -->
+    <string name="app_name">Winlator X7c (Unofficial)</string>
     <string name="run">Run</string>
     <string name="edit">Edit</string>
     <string name="remove">Remove</string>
@@ -369,4 +370,28 @@
     <string name="present_mode">Present Mode</string>
     <string name="async_pipeline_creation">Async pipeline creation</string>
     <string name="file_location">File Location</string>
+    <string name="toggle_fps_hud">Toggle FPS HUD</string>
+    <string name="hud_mode_off">FPS HUD: Off</string>
+    <string name="hud_mode_simple">FPS HUD: Simple</string>
+    <string name="hud_mode_full">FPS HUD: Full</string>
+    <string name="performance_log">Performance Log</string>
+    <string name="enable_performance_log">Enable session performance log</string>
+    <string name="perf_log_started">Performance Log started</string>
+    <string name="perf_log_stopped">Performance Log saved to</string>
+    <string name="perf_log_failed">Unable to start Performance Log</string>
+    <string name="global_mode">Global Mode</string>
+    <string name="mode_default">Default</string>
+    <string name="mode_stable">Stable (30 FPS / Conservative)</string>
+    <string name="mode_performance">Performance (Aggressive Dynarec)</string>
+    <string name="switch_mode_restart_prompt">Global mode changed. Restart session now to apply?</string>
+    <string name="game_profile">Game Profile (.json)</string>
+    <string name="start_from_stable">Start Stable</string>
+    <string name="start_from_performance">Start Perf</string>
+    <string name="apply_vbfi_stable">VBFI Stable</string>
+    <string name="profile_applied">Preset applied</string>
+    <string name="game_profile_exported_to">Game profile exported to</string>
+    <string name="game_profile_imported">Game profile imported</string>
+    <string name="unable_to_import_game_profile">Unable to import game profile</string>
+    <string name="create_vbfi_touch_layout">Create VBFI Touch Layout</string>
+    <string name="vbfi_touch_layout_ready">VBFI (KiriKiri Z) touch layout ready</string>
 </resources>

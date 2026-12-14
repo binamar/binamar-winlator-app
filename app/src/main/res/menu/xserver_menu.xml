@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified by Binamar, 2026-12: add one-tap FPS HUD and Performance Log menu items -->
 <menu
   xmlns:android="http://schemas.android.com/apk/res/android">
     <group android:checkableBehavior="none">
         <item android:icon="@drawable/icon_keyboard" android:id="@+id/menu_item_keyboard" android:title="@string/keyboard" />
         <item android:icon="@drawable/icon_input_controls" android:id="@+id/menu_item_input_controls" android:title="@string/input_controls" />
         <item android:icon="@drawable/icon_fullscreen" android:id="@+id/menu_item_toggle_fullscreen" android:title="@string/toggle_fullscreen" />
+        <item android:icon="@drawable/icon_info" android:id="@+id/menu_item_toggle_hud" android:title="@string/toggle_fps_hud" />
+        <item android:icon="@drawable/icon_temperature" android:id="@+id/menu_item_perf_log" android:title="@string/performance_log" />
+        <item android:icon="@drawable/icon_cpu" android:id="@+id/menu_item_performance_mode" android:title="@string/global_mode" />
         <item android:icon="@drawable/icon_task_manager" android:id="@+id/menu_item_task_manager" android:title="@string/task_manager" />
         <item android:icon="@drawable/icon_active_windows" android:id="@+id/menu_item_active_windows" android:title="@string/active_windows" />
         <item android:icon="@drawable/icon_magnifier" android:id="@+id/menu_item_magnifier" android:title="@string/magnifier" />

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified by Binamar, 2026-12: add Global Mode spinner and Game Profile (.json) preset/import/export controls -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -174,6 +175,86 @@
                 android:id="@+id/BTAudioDriverConfig"
                 android:src="@drawable/icon_audio_settings" />
         </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/global_mode" />
+
+        <Spinner
+            style="@style/ComboBox"
+            android:layout_width="match_parent"
+            android:id="@+id/SPerformanceMode"
+            android:entries="@array/global_performance_mode_entries" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp">
+
+            <LinearLayout style="@style/FieldSet">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <Button
+                        style="@style/ButtonNeutral"
+                        android:id="@+id/BTStartStable"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textSize="12sp"
+                        android:text="@string/start_from_stable" />
+
+                    <Button
+                        style="@style/ButtonNeutral"
+                        android:id="@+id/BTStartPerf"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textSize="12sp"
+                        android:text="@string/start_from_performance" />
+
+                    <Button
+                        style="@style/ButtonNeutral"
+                        android:id="@+id/BTVbfiStable"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textSize="12sp"
+                        android:text="@string/apply_vbfi_stable" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:layout_marginTop="4dp">
+
+                    <Button
+                        style="@style/ButtonNeutral"
+                        android:id="@+id/BTImportGameProfile"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/import_profile" />
+
+                    <Button
+                        style="@style/ButtonNeutral"
+                        android:id="@+id/BTExportGameProfile"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/export_profile" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                style="@style/FieldSetLabel"
+                android:background="?attr/colorSecondarySurface"
+                android:text="@string/game_profile" />
+        </FrameLayout>
 
         <com.google.android.material.tabs.TabLayout
             android:id="@+id/TabLayout"

@@ -1,3 +1,4 @@
+// Modified by Binamar, 2026-12: add performanceMode property (defaults to Default/upstream behavior)
 package com.winlator.container;
 
 import com.winlator.box64.Box64Preset;
@@ -47,6 +48,7 @@ public class Container {
     private String cpuListWoW64;
     private String desktopTheme = WineThemeManager.DEFAULT_DESKTOP_THEME;
     private String box64Preset = Box64Preset.DEFAULT;
+    private String performanceMode = PerformanceModeHelper.MODE_DEFAULT;
     private File rootDir;
     private JSONObject extraData;
 
@@ -191,6 +193,14 @@ public class Container {
         this.box64Preset = box64Preset;
     }
 
+    public String getPerformanceMode() {
+        return performanceMode;
+    }
+
+    public void setPerformanceMode(String performanceMode) {
+        this.performanceMode = PerformanceModeHelper.normalize(performanceMode);
+    }
+
     public File getRootDir() {
         return rootDir;
     }
@@ -302,6 +312,7 @@ public class Container {
             data.put("hudMode", hudMode);
             data.put("startupSelection", startupSelection);
             data.put("box64Preset", box64Preset);
+            if (!performanceMode.equals(PerformanceModeHelper.MODE_DEFAULT)) data.put("performanceMode", performanceMode);
             data.put("desktopTheme", desktopTheme);
             data.put("extraData", extraData);
 
@@ -316,6 +327,7 @@ public class Container {
         dxwrapperConfig = "";
         graphicsDriverConfig = "";
         audioDriverConfig = "";
+        performanceMode = PerformanceModeHelper.MODE_DEFAULT;
 
         checkObsoleteOrMissingProperties(data);
 
@@ -378,6 +390,9 @@ public class Container {
                     break;
                 case "box64Preset" :
                     setBox64Preset(data.getString(key));
+                    break;
+                case "performanceMode" :
+                    setPerformanceMode(data.getString(key));
                     break;
                 case "audioDriver" :
                     setAudioDriver(data.getString(key));

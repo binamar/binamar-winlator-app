@@ -1,3 +1,4 @@
+// Modified by Binamar, 2026-12: expose getLastFPS() and support live HUD mode toggling
 package com.winlator.widget;
 
 import android.app.ActivityManager;
@@ -89,6 +90,10 @@ public class FrameRating extends FrameLayout implements Runnable {
         return mode;
     }
 
+    public float getLastFPS() {
+        return lastFPS;
+    }
+
     public void setMode(Mode mode) {
         this.mode = mode;
         setupPanels();
@@ -119,10 +124,15 @@ public class FrameRating extends FrameLayout implements Runnable {
 
     @Override
     public void run() {
+        if (mode == Mode.DISABLED) {
+            if (getVisibility() != GONE) setVisibility(View.GONE);
+            return;
+        }
         if (getVisibility() == GONE) setVisibility(View.VISIBLE);
         ((TextView)fpsPanel.getChildAt(1)).setText(String.format(Locale.ENGLISH, "%.1f", lastFPS));
 
         if (mode == Mode.FULL && ++tick >= 2) {
+            if (activityManager == null || memoryInfo == null) return;
             tick = 0;
             activityManager.getMemoryInfo(memoryInfo);
             long usedMem = memoryInfo.totalMem - memoryInfo.availMem;

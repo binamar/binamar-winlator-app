@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified by Binamar, 2026-12: add Create VBFI Touch Layout button -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -127,6 +128,15 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
             android:text="@string/controls_editor" />
+
+        <Button
+            style="@style/ButtonNeutral"
+            android:id="@+id/BTVbfiTouchLayout"
+            android:layout_width="240dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="4dp"
+            android:text="@string/create_vbfi_touch_layout" />
 
         <TextView
             android:layout_width="wrap_content"

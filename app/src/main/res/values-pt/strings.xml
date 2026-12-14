@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Winlator</string>
+    <!-- Modified by Binamar, 2026-12: unofficial fork display name -->
+    <string name="app_name">Winlator X7c (Unofficial)</string>
     <string name="run">Executar</string>
     <string name="edit">Editar</string>
     <string name="remove">Remover</string>

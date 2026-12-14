@@ -1,3 +1,4 @@
+// Modified by Binamar, 2026-12: add unofficial X7c fork attribution in AboutDialog
 package com.winlator.contentdialog;
 
 import android.content.Context;
@@ -22,9 +23,11 @@ public class AboutDialog extends ContentDialog {
             tvWebpage.setText(Html.fromHtml("<a href=\"https://www.winlator.org\">winlator.org</a>", Html.FROM_HTML_MODE_LEGACY));
             tvWebpage.setMovementMethod(LinkMovementMethod.getInstance());
 
-            ((TextView)findViewById(R.id.TVAppVersion)).setText(context.getString(R.string.version)+" "+pInfo.versionName);
+            ((TextView)findViewById(R.id.TVAppVersion)).setText(context.getString(R.string.version)+" "+pInfo.versionName+" (X7c Fork)");
 
             String creditsAndThirdPartyAppsHTML = String.join("<br />",
+                "Unofficial Honor X7c Fork by <a href=\"https://github.com/binamar/winlator-app\">Binamar</a> (LGPL-2.1)",
+                "Based on Winlator by brunodev85",
                 "GLIBC Patches by (<a href=\"https://github.com/termux-pacman/glibc-packages\">Termux Pacman</a>)",
                 "Wine (<a href=\"https://www.winehq.org\">winehq.org</a>)",
                 "Box86/Box64 by <a href=\"https://github.com/ptitSeb\">ptitseb</a>",
